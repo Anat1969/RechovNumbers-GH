@@ -78,7 +78,7 @@ export default function StreetPage({ model, route }: { model: Model; route: Rout
                   return (
                     <tr key={p.key} className={(on ? '' : 'off ') + (open === p.key ? 'sel' : '')} onClick={() => setOpen(open === p.key ? null : p.key)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setOpen(open === p.key ? null : p.key)}>
                       <td>{p.label}<div className="src">{CRIT[p.criterion].name}</div></td>
-                      <td className="v">{fmtVal(p, x)}</td>
+                      <td className="v" title={x.values[p.key] == null ? p.missing?.(x.s.m)?.long : undefined}>{fmtVal(p, x)}{p.note?.(x.s.m) && <div className="src">{p.note(x.s.m)}</div>}</td>
                       <td className="src">{p.target}</td>
                       <td>{on ? <span className="score-pill" style={{ display: 'inline-block', minWidth: 34, background: scoreColor(s == null ? null : s * 100), color: textOn(s == null ? null : s * 100) }}>{s == null ? '—' : Math.round(s * 100)}</span> : <span className="tag-out">לא בציון</span>}</td>
                     </tr>
@@ -90,6 +90,7 @@ export default function StreetPage({ model, route }: { model: Model; route: Rout
           {sel && (
             <div className="detail" aria-live="polite">
               <strong>{sel.label}</strong>
+              {x.values[sel.key] == null && sel.missing?.(x.s.m) && <span className="tone tone-problem"><span className="label">למה לא נמדד</span> {sel.missing(x.s.m)!.long}</span>}
               <span><span className="label">איך חושב</span> {sel.rule}</span>
               <span><span className="label">על מה נשען</span> {sel.basis}</span>
               <span><span className="label">מגבלה</span> {sel.limit}</span>
