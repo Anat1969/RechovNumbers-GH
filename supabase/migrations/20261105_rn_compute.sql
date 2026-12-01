@@ -135,6 +135,8 @@ begin
   left join lateral (select jsonb_build_object('n', count(*), 'avg', round(avg(((select avg(value::numeric) from jsonb_each_text(v.scores))))::numeric, 2)) j
       from streets s2 join votes v on v.street_id = s2.id and not v.is_demo where s2.code = st.code::text having count(*) > 0) vt on true;
   get diagnostics n = row_count;
+  -- מדרכות מהסקר העירוני (01.12.2026): m.sw, ראו 20261201b_rn_sidewalks.sql
+  perform rn_sidewalks();
   update rn_street_metrics set computed_at = now();
   return n;
 end $$;
