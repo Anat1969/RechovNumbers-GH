@@ -7,6 +7,8 @@ export interface Metrics {
   shop100?: number; cross100?: number; bench100?: number; tree100?: number; lamp100?: number;
   bus300?: number; busdist?: number; parkdist?: number; svc400?: number; edu400?: number;
   class?: string; maxspeed?: number; lanes?: number; cycle?: boolean; sidewalk?: boolean;
+  /** מדרכות מסקר העירייה (08.2021), דרך gis_sidewalk_measure במאגר המרכזי. width: שני הצדדים יחד, במטרים. */
+  sw?: { status: 'measured' | 'partial' | 'not_surveyed'; coverage?: number; width?: number; row?: number; share?: number; measured_len?: number };
   geo?: 'outside' | 'trimmed' | 'nogeometry' | 'short';
   geosrc?: 'osm';
   plan?: { id: string; title: string; status: string; number: string | null; points: number | null; street?: Record<string, number | null> };
@@ -53,7 +55,15 @@ export interface Param {
   higherBetter: boolean;
   /** לא נכנס לציון גם בכיסוי גבוה: היעדר תיוג אינו היעדר הדבר עצמו. */
   displayOnly?: boolean;
+  /** כשאין ערך: למה, במילים. short לטבלה, long להסבר. */
+  missing?: (m: Metrics) => { short: string; long: string } | null;
+  /** הערה לערך שנמדד, למשל "נמדד רק בחלק מהרחוב". */
+  note?: (m: Metrics) => string | null;
 }
+
+/** רחוב שלא נסקר לא מקבל אפס: אין מדידה, ולכן אין מה להשוות לרחובות שנמדדו. */
+export const SW_NOT_SURVEYED = 'סקר המדרכות של העירייה (08.2021) כיסה רק את המרכז ואת הדרום-מערב של העיר, והרחוב הזה מחוץ לו. בלי מדידה אין מה להשוות לרחובות שנמדדו, ולכן הרחוב לא מקבל ציון במדד הזה. זה לא אומר שאין בו מדרכה.';
+const swWidth = (m: Metrics) => (m.sw && m.sw.status !== 'not_surveyed' && m.sw.width != null ? m.sw.width : null);
 
 const n1 = (v: number) => (Math.round(v * 10) / 10).toLocaleString('he-IL');
 const n0 = (v: number) => Math.round(v).toLocaleString('he-IL');
@@ -143,10 +153,16 @@ export const PARAMS: Param[] = [
     basis: 'שכונה 360, התייעלות תאורת רחוב וזיהום אור לילי.', source: 'OpenStreetMap.', limit: 'כמעט לא ממופה. דרושה שכבת התאורה העירונית.',
   },
   {
-    key: 'sidewalk', label: 'מדרכה מתועדת', displayOnly: true, unit: '', criterion: 'row_split', indicators: ['b01'],
-    read: (m) => (m.sidewalk == null ? null : m.sidewalk ? 1 : 0), present: (m) => m.sidewalk === true, score: (v) => v, fmt: (v) => (v ? 'כן' : 'לא תועדה'), higherBetter: true,
-    target: 'מדרכה בשני הצדדים', rule: "מדרכה מתויגת על הדרך, או שביל מדרכה עד 15 מ'.",
-    basis: 'הרחובות הטובים: חלוקת זכות הדרך.', source: 'OpenStreetMap.', limit: 'היעדר תיוג אינו היעדר מדרכה.',
+    key: 'sidewalk', label: 'רוחב מדרכות', unit: '', criterion: 'row_split', indicators: ['b01'],
+    read: swWidth, present: (m) => swWidth(m) != null, score: (v) => lin(v, 6, 2), higherBetter: true,
+    fmt: (v, m) => `${n1(v)} מ'` + (m.sw?.share != null ? ` · ${Math.round(m.sw.share * 100)}% מזכות הדרך` : ''),
+    target: "6 מ' (3 מ' בכל צד), וחצי מזכות הדרך",
+    rule: "שטח פוליגוני המדרכות בתוך זכות הדרך, חלקי אורך הרחוב שנסקר: הרוחב של שני הצדדים יחד. 6 מ' ומעלה: ציון מלא. 2 מ' ומטה: אפס.",
+    basis: 'הרחובות הטובים: חלוקת זכות הדרך. שכונה 360: רחובות הליכתיים, מדרכות רחבות.',
+    source: 'סקר המדרכות של עיריית אשדוד, 08.2021 (המאגר המרכזי ASHDODMAP), ורוחב זכות הדרך מהשכבה העירונית.',
+    limit: 'הסקר מ-2021 ומכסה רק חלק מהעיר. רוחב כולל, לא רוחב מעבר נקי: עמודים, עצים וחניה על המדרכה לא מנוכים.',
+    missing: (m) => (m.sw?.status === 'not_surveyed' ? { short: 'מחוץ לסקר העירוני', long: SW_NOT_SURVEYED } : null),
+    note: (m) => (m.sw?.status === 'partial' ? `הסקר כיסה רק ${Math.round((m.sw.coverage ?? 0) * 100)}% מהרחוב. הרוחב מחושב על הקטע שנסקר.` : null),
   },
 ];
 export const PMAP = Object.fromEntries(PARAMS.map((p) => [p.key, p])) as Record<string, Param>;

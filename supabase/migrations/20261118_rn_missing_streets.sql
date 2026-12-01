@@ -173,6 +173,8 @@ begin
   select code, name, quarter_id, qsrc, null, jsonb_build_object('geo', reason, 'len', len) from _rn_skip;
   get diagnostics k = row_count;
   n := n + k;
+  -- מדרכות מהסקר העירוני (01.12.2026): m.sw, ראו 20261201b_rn_sidewalks.sql
+  perform rn_sidewalks();
   update rn_street_metrics set computed_at = now();
   return n;
 end $$;

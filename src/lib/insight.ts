@@ -3,7 +3,8 @@ import type { Model, Param, QuarterSummary, Scored } from './model';
 
 export const fmtVal = (p: Param, x: Scored) => {
   const v = x.values[p.key];
-  return v == null ? 'לא נמדד' : `${p.fmt(v, x.s.m)}${p.unit && p.key !== 'class' ? ' ' + p.unit : ''}`;
+  if (v == null) { const why = p.missing?.(x.s.m); return why ? `לא נמדד: ${why.short}` : 'לא נמדד'; }
+  return `${p.fmt(v, x.s.m)}${p.unit && p.key !== 'class' ? ' ' + p.unit : ''}`;
 };
 
 export function answers(sum: QuarterSummary, place: string) {
@@ -51,6 +52,6 @@ export function distillPayload(sum: QuarterSummary, place: string, model: Model)
       return { name: p.label, target: p.target, avgScore: vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) : null };
     }),
     weakest: sum.streets.slice(-5).map((x) => ({ name: x.s.name, score: x.total })),
-    notMeasured: ['עצים וצל', 'חזית מסחרית', 'ספסלים', 'תאורה'],
+    notMeasured: ['עצים וצל', 'חזית מסחרית', 'ספסלים', 'תאורה', 'מדרכות מחוץ לאזור הסקר העירוני'],
   };
 }
